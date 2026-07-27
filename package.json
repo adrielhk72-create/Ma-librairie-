@@ -1,0 +1,20 @@
+{
+  "name": "gestion-librairie",
+  "version": "1.0.0",
+  "description": "Systeme de gestion de librairie et de comptabilite (stock, ventes, facturation)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.3.0",
+    "express": "^4.19.2",
+    "bcryptjs": "^2.4.3",
+    "express-session": "^1.18.0",
+    "xlsx": "^0.18.5",
+    "multer": "^1.4.5-lts.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

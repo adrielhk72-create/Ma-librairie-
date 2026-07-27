@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+<meta name="theme-color" content="#1B4332" />
+<link rel="manifest" href="/manifest.json" />
+<link rel="icon" href="/icon-192.png" />
+<link rel="apple-touch-icon" href="/icon-192.png" />
+<title>Librairie — Gestion & Facturation</title>
+<link rel="stylesheet" href="style.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/JsBarcode/3.11.6/JsBarcode.all.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">✦</span>
+    <div>
+      <div class="brand-name">Ma Librairie</div>
+      <div class="brand-sub">Stock · Ventes · Comptabilité</div>
+    </div>
+  </div>
+  <div class="topbar-droite">
+    <span id="indicateurConnexion" class="indicateur-connexion" title="Connecté">🟢</span>
+    <div id="clock" class="clock"></div>
+    <div class="utilisateur-badge">
+      <div>
+        <div id="nomUtilisateurTopbar" class="utilisateur-nom"></div>
+        <div id="roleUtilisateurTopbar" class="utilisateur-role"></div>
+      </div>
+      <button id="btnModeSombre" class="btn-icone" title="Mode sombre">🌙</button>
+      <button id="btnOuvrirChangerMdp" class="btn-icone" title="Changer mon mot de passe">🔑</button>
+      <button id="btnDeconnexion" class="btn-icone" title="Se deconnecter">⎋</button>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="dashboard">Tableau de bord</button>
+  <button class="tab" data-tab="vente">Vente</button>
+  <button class="tab" data-tab="stock">Stock</button>
+  <button class="tab" data-tab="achats">Achats</button>
+  <button class="tab" data-tab="factures">Factures</button>
+  <button class="tab" data-tab="clients">Clients</button>
+  <button class="tab" data-tab="fournisseurs">Fournisseurs</button>
+  <button class="tab" data-tab="depenses">Dépenses</button>
+  <button class="tab" data-tab="rapports">Rapports</button>
+  <button class="tab" data-tab="comptabilite">Comptabilité</button>
+  <button class="tab" data-tab="utilisateurs">Utilisateurs</button>
+  <button class="tab" data-tab="parametres">Paramètres</button>
+</nav>
+
+<main>
+
+  <!-- ===== TABLEAU DE BORD ===== -->
+  <section id="dashboard" class="panel active">
+    <h2>Tableau de bord</h2>
+    <div class="cartes-rapport">
+      <div class="carte-rapport"><div class="carte-label">CA du jour</div><div class="carte-valeur" id="dashCaJour">0 FCFA</div></div>
+      <div class="carte-rapport"><div class="carte-label">CA 7 derniers jours</div><div class="carte-valeur" id="dashCaSemaine">0 FCFA</div></div>
+      <div class="carte-rapport"><div class="carte-label">CA du mois</div><div class="carte-valeur" id="dashCaMois">0 FCFA</div></div>
+      <div class="carte-rapport"><div class="carte-label">Bénéfice du jour</div><div class="carte-valeur" id="dashBeneficeJour">0 FCFA</div></div>
+      <div class="carte-rapport"><div class="carte-label">Bénéfice du mois</div><div class="carte-valeur" id="dashBeneficeMois">0 FCFA</div></div>
+      <div class="carte-rapport"><div class="carte-label">Dépenses du mois</div><div class="carte-valeur" id="dashDepensesMois">0 FCFA</div></div>
+      <div class="carte-rapport"><div class="carte-label">Bénéfice réel du mois</div><div class="carte-valeur" id="dashBeneficeReelMois">0 FCFA</div></div>
+      <div class="carte-rapport"><div class="carte-label">Factures ce mois</div><div class="carte-valeur" id="dashNbFactures">0</div></div>
+      <div class="carte-rapport"><div class="carte-label">Clients enregistrés</div><div class="carte-valeur" id="dashNbClients">0</div></div>
+    </div>
+
+    <h3 class="mt">Évolution des ventes (7 derniers jours)</h3>
+    <div id="graphiqueEvolution" class="graphique-barres"></div>
+
+    <h3 class="mt">Produits les plus vendus</h3>
+    <table class="table">
+      <thead><tr><th>Produit</th><th>Qté vendue</th><th>Chiffre d'affaires</th></tr></thead>
+      <tbody id="dashTopProduits"></tbody>
+    </table>
+
+    <h3 class="mt">Stock faible</h3>
+    <table class="table">
+      <thead><tr><th>Produit</th><th>Stock restant</th><th>Seuil</th></tr></thead>
+      <tbody id="dashStockFaible"></tbody>
+    </table>
+  </section>
+
+  <!-- ===== VENTE / FACTURATION ===== -->
+  <section id="vente" class="panel">
+    <div class="vente-grid">
+      <div class="produits-pane">
+        <input id="scanCodeBarre" class="search" type="text" placeholder="📷 Scanner un code-barres (douchette USB) puis Entrée…" autocomplete="off" />
+        <input id="rechercheProduit" class="search" type="text" placeholder="Rechercher un produit…" />
+        <div id="listeProduits" class="produit-cards"></div>
+      </div>
+
+      <div class="panier-pane">
+        <h2>Facture <span id="numeroApercu" class="muted"></span></h2>
+        <div id="panierLignes" class="panier-lignes">
+          <p class="muted vide-msg">Aucun article. Touchez un produit pour l'ajouter.</p>
+        </div>
+
+        <div class="champ">
+          <label for="clientSelect">Client (optionnel)</label>
+          <select id="clientSelect">
+            <option value="">Client de passage</option>
+          </select>
+        </div>
+
+        <div class="champ-row">
+          <div class="champ">
+            <label for="remiseInput">Remise (FCFA)</label>
+            <input id="remiseInput" type="number" min="0" value="0" />
+          </div>
+          <div class="champ">
+            <label for="modePaiement">Paiement</label>
+            <select id="modePaiement">
+              <option value="especes">Espèces</option>
+              <option value="orange_money">Orange Money</option>
+              <option value="mtn_momo">MTN MoMo</option>
+              <option value="carte">Carte</option>
+              <option value="virement">Virement</option>
+              <option value="mixte">Mixte (espèces + mobile money)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="champsPaiementMixte" class="champ-row" style="display:none">
+          <div class="champ"><label>Espèces</label><input id="mixteEspeces" type="number" min="0" value="0" /></div>
+          <div class="champ"><label>Mobile money</label><input id="mixteMobile" type="number" min="0" value="0" /></div>
+        </div>
+
+        <div class="champ">
+          <label for="montantPaye">Montant payé (FCFA)</label>
+          <input id="montantPaye" type="number" min="0" placeholder="= total si laissé vide" />
+        </div>
+
+        <div class="totaux">
+          <div class="ligne-total"><span>Sous-total</span><span id="sousTotal">0 FCFA</span></div>
+          <div class="ligne-total total-final"><span>Total à payer</span><span id="totalFinal">0 FCFA</span></div>
+        </div>
+
+        <button id="btnValiderVente" class="btn-primary">Encaisser & générer la facture</button>
+        <p id="venteMessage" class="message"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== STOCK ===== -->
+  <section id="stock" class="panel">
+    <div class="section-head">
+      <h2>Produits en stock</h2>
+      <button class="btn-secondary" id="btnOuvrirNouveauProduit">+ Nouveau produit</button>
+    </div>
+
+    <input id="rechercheStock" class="search" type="text" placeholder="Rechercher par nom, code-barres, ISBN, auteur, catégorie, classe…" />
+
+    <div class="champ-row" style="margin-bottom:1rem;">
+      <a href="/api/export/produits.csv" class="btn-lien">⬇️ Export CSV</a>
+      <a href="/api/export/produits.xlsx" class="btn-lien">⬇️ Export Excel</a>
+      <label class="btn-lien" style="cursor:pointer;">
+        ⬆️ Importer Excel
+        <input id="inputImportProduits" type="file" accept=".xlsx,.xls" style="display:none" />
+      </label>
+    </div>
+    <p id="importMessage" class="message"></p>
+
+    <div id="alerteStock" class="alerte-stock" style="display:none"></div>
+
+    <table class="table" id="tableStock">
+      <thead>
+        <tr><th>Produit</th><th>Catégorie</th><th>Code-barres</th><th>Prix achat</th><th>Prix vente</th><th>Marge</th><th>Stock magasin</th><th>Stock dépôt</th><th></th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <!-- ===== TRANSFERT DE STOCK (Magasin <-> Depot) ===== -->
+    <div id="modaleTransfert" class="modale" style="display:none">
+      <div class="carte-login">
+        <h2>Transférer du stock</h2>
+        <p id="transfertNomProduit" class="muted"></p>
+        <div class="champ">
+          <label>Sens</label>
+          <select id="transfertSens">
+            <option value="vers_depot">Magasin → Dépôt</option>
+            <option value="vers_principal">Dépôt → Magasin</option>
+          </select>
+        </div>
+        <div class="champ"><label>Quantité</label><input id="transfertQuantite" type="number" min="1" value="1" /></div>
+        <button class="btn-primary" id="btnConfirmerTransfert">Transférer</button>
+        <button class="btn-lien" id="btnFermerTransfert">Fermer</button>
+        <p id="transfertMessage" class="message"></p>
+      </div>
+    </div>
+
+    <div id="formNouveauProduit" class="carte-form" style="display:none">
+      <h3>Nouveau produit</h3>
+      <div class="champ"><label>Nom</label><input id="npNom" type="text" /></div>
+      <div class="champ-row">
+        <div class="champ"><label>Catégorie</label><select id="npCategorie"></select></div>
+        <div class="champ"><label>Fournisseur</label><select id="npFournisseur"></select></div>
+      </div>
+      <div class="champ-row">
+        <div class="champ"><label>Prix d'achat</label><input id="npPrixAchat" type="number" min="0" /></div>
+        <div class="champ"><label>Prix de vente</label><input id="npPrixVente" type="number" min="0" /></div>
+      </div>
+      <div class="champ-row">
+        <div class="champ"><label>Stock initial</label><input id="npStock" type="number" min="0" value="0" /></div>
+        <div class="champ"><label>Seuil d'alerte</label><input id="npSeuil" type="number" min="0" value="5" /></div>
+      </div>
+      <div class="champ"><label>Code-barres (laisser vide pour génération automatique)</label><input id="npCodeBarre" type="text" placeholder="Auto-généré si vide" /></div>
+
+      <div class="champ">
+        <label>Type de produit</label>
+        <select id="npType">
+          <option value="general">Fourniture générale</option>
+          <option value="livre">Livre</option>
+          <option value="cahier">Cahier</option>
+          <option value="accessoire">Accessoire</option>
+        </select>
+      </div>
+
+      <div id="champsLivre" class="champs-specifiques" style="display:none">
+        <div class="champ-row">
+          <div class="champ"><label>ISBN</label><input id="npIsbn" type="text" /></div>
+          <div class="champ"><label>Auteur</label><input id="npAuteur" type="text" /></div>
+        </div>
+        <div class="champ-row">
+          <div class="champ"><label>Éditeur</label><input id="npEditeur" type="text" /></div>
+          <div class="champ"><label>Matière</label><input id="npMatiere" type="text" /></div>
+        </div>
+        <div class="champ-row">
+          <div class="champ"><label>Classe</label><input id="npClasse" type="text" placeholder="Ex: 6ème" /></div>
+          <div class="champ"><label>Niveau</label><input id="npNiveau" type="text" placeholder="Ex: Collège" /></div>
+        </div>
+        <div class="champ"><label>Année scolaire</label><input id="npAnneeScolaire" type="text" placeholder="Ex: 2026-2027" /></div>
+      </div>
+
+      <div id="champsCahier" class="champs-specifiques" style="display:none">
+        <div class="champ-row">
+          <div class="champ"><label>Marque</label><input id="npMarque" type="text" /></div>
+          <div class="champ"><label>Pagination</label><input id="npPagination" type="number" min="0" /></div>
+        </div>
+        <div class="champ-row">
+          <div class="champ"><label>Format</label><input id="npFormat" type="text" placeholder="Ex: A4, A5" /></div>
+          <div class="champ"><label>Couleur</label><input id="npCouleur" type="text" /></div>
+        </div>
+      </div>
+
+      <div class="champ-row">
+        <button class="btn-primary" id="btnCreerProduit">Enregistrer</button>
+        <button class="btn-lien" id="btnAnnulerProduit">Annuler</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== ETIQUETTE PRODUIT (impression) ===== -->
+  <div id="modaleEtiquette" class="modale" style="display:none">
+    <div class="etiquette">
+      <div class="etiquette-nom" id="etiquetteNom"></div>
+      <div class="etiquette-prix" id="etiquettePrix"></div>
+      <svg id="etiquetteBarcode"></svg>
+      <button class="btn-primary" id="btnImprimerEtiquette">🖨️ Imprimer l'étiquette</button>
+      <button class="btn-lien" id="btnFermerEtiquette">Fermer</button>
+    </div>
+  </div>
+
+  <!-- ===== ACHATS ===== -->
+  <section id="achats" class="panel">
+    <h2>Enregistrer une entrée de stock (achat)</h2>
+    <div class="carte-form">
+      <div class="champ">
+        <label>Produit</label>
+        <select id="achatProduit"></select>
+      </div>
+      <div class="champ-row">
+        <div class="champ"><label>Quantité reçue</label><input id="achatQuantite" type="number" min="1" value="1" /></div>
+        <div class="champ"><label>Prix d'achat unitaire</label><input id="achatPrix" type="number" min="0" /></div>
+      </div>
+      <div class="champ"><label>Fournisseur</label><select id="achatFournisseur"></select></div>
+      <button class="btn-primary" id="btnEnregistrerAchat">Ajouter au stock</button>
+      <p id="achatMessage" class="message"></p>
+    </div>
+
+    <h3 class="mt">Historique des achats</h3>
+    <table class="table">
+      <thead><tr><th>Date</th><th>Produit</th><th>Qté</th><th>Prix unit.</th><th>Dette fournisseur</th></tr></thead>
+      <tbody id="tableAchats"></tbody>
+    </table>
+  </section>
+
+  <!-- ===== FACTURES ===== -->
+  <section id="factures" class="panel">
+    <h2>Historique des factures</h2>
+    <a href="/api/export/factures.csv" class="btn-lien">⬇️ Export CSV</a>
+    <table class="table">
+      <thead><tr><th>N°</th><th>Date</th><th>Client</th><th>Total</th><th>Statut</th><th></th></tr></thead>
+      <tbody id="tableFactures"></tbody>
+    </table>
+  </section>
+
+  <!-- ===== CLIENTS ===== -->
+  <section id="clients" class="panel">
+    <h2>Clients</h2>
+    <a href="/api/export/clients.csv" class="btn-lien">⬇️ Export CSV</a>
+    <table class="table">
+      <thead><tr><th>Nom</th><th>Téléphone</th><th>Cumul achats</th><th>Dette</th><th>Fidélité</th></tr></thead>
+      <tbody id="tableClients"></tbody>
+    </table>
+
+    <h3 class="mt">Nouveau client</h3>
+    <form id="formNouveauClient" class="carte-form">
+      <div class="champ-row">
+        <div class="champ"><label>Nom</label><input id="ncNom" type="text" required /></div>
+        <div class="champ"><label>Téléphone</label><input id="ncTelephone" type="text" /></div>
+      </div>
+      <div class="champ-row">
+        <div class="champ"><label>Email</label><input id="ncEmail" type="email" /></div>
+        <div class="champ"><label>Adresse</label><input id="ncAdresse" type="text" /></div>
+      </div>
+      <button type="submit" class="btn-primary">Ajouter le client</button>
+      <p id="nouveauClientMessage" class="message"></p>
+    </form>
+  </section>
+
+  <!-- ===== FOURNISSEURS ===== -->
+  <section id="fournisseurs" class="panel">
+    <h2>Fournisseurs</h2>
+    <a href="/api/export/fournisseurs.csv" class="btn-lien">⬇️ Export CSV</a>
+    <table class="table">
+      <thead><tr><th>Nom</th><th>Téléphone</th><th>Ville</th><th>Dette due</th></tr></thead>
+      <tbody id="tableFournisseurs"></tbody>
+    </table>
+
+    <h3 class="mt">Nouveau fournisseur</h3>
+    <form id="formNouveauFournisseur" class="carte-form">
+      <div class="champ-row">
+        <div class="champ"><label>Nom</label><input id="nfNom" type="text" required /></div>
+        <div class="champ"><label>Contact</label><input id="nfContact" type="text" /></div>
+      </div>
+      <div class="champ-row">
+        <div class="champ"><label>Téléphone</label><input id="nfTelephone" type="text" /></div>
+        <div class="champ"><label>WhatsApp</label><input id="nfWhatsapp" type="text" /></div>
+      </div>
+      <div class="champ-row">
+        <div class="champ"><label>Ville</label><input id="nfVille" type="text" /></div>
+        <div class="champ"><label>Adresse</label><input id="nfAdresse" type="text" /></div>
+      </div>
+      <button type="submit" class="btn-primary">Ajouter le fournisseur</button>
+      <p id="nouveauFournisseurMessage" class="message"></p>
+    </form>
+  </section>
+
+  <!-- ===== DEPENSES ===== -->
+  <section id="depenses" class="panel">
+    <h2>Dépenses</h2>
+    <table class="table">
+      <thead><tr><th>Date</th><th>Catégorie</th><th>Description</th><th>Montant</th></tr></thead>
+      <tbody id="tableDepenses"></tbody>
+    </table>
+
+    <h3 class="mt">Nouvelle dépense</h3>
+    <form id="formNouvelleDepense" class="carte-form">
+      <div class="champ">
+        <label>Catégorie</label>
+        <select id="depCategorie">
+          <option>Transport</option>
+          <option>Salaire</option>
+          <option>Eau</option>
+          <option>Électricité</option>
+          <option>Internet</option>
+          <option>Loyer</option>
+          <option>Autre</option>
+        </select>
+      </div>
+      <div class="champ-row">
+        <div class="champ"><label>Description</label><input id="depDescription" type="text" /></div>
+        <div class="champ"><label>Montant (FCFA)</label><input id="depMontant" type="number" min="0" required /></div>
+      </div>
+      <button type="submit" class="btn-primary">Enregistrer la dépense</button>
+      <p id="nouvelleDepenseMessage" class="message"></p>
+    </form>
+  </section>
+
+  <!-- ===== COMPTABILITE (admin) ===== -->
+  <section id="comptabilite" class="panel">
+    <h2>Comptabilité</h2>
+
+    <div class="champ-row">
+      <div class="champ"><label>Du</label><input id="comptaDebut" type="date" /></div>
+      <div class="champ"><label>Au</label><input id="comptaFin" type="date" /></div>
+      <div class="champ"><label>&nbsp;</label><button class="btn-primary" id="btnActualiserCompta">Actualiser</button></div>
+    </div>
+
+    <h3 class="mt">Résultat de la période</h3>
+    <div class="cartes-rapport">
+      <div class="carte-rapport"><div class="carte-label">Recettes encaissées</div><div class="carte-valeur" id="cptRecettes">0 FCFA</div></div>
+      <div class="carte-rapport"><div class="carte-label">Achats payés</div><div class="carte-valeur" id="cptAchats">0 FCFA</div></div>
+      <div class="carte-rapport"><div class="carte-label">Dépenses</div><div class="carte-valeur" id="cptDepenses">0 FCFA</div></div>
+      <div class="carte-rapport"><div class="carte-label">Résultat</div><div class="carte-valeur" id="cptResultat">0 FCFA</div></div>
+    </div>
+
+    <h3 class="mt">Balance générale (depuis le début)</h3>
+    <div class="cartes-rapport">
+      <div class="carte-rapport"><div class="carte-label">Solde de caisse cumulé</div><div class="carte-valeur" id="cptSoldeCaisse">0 FCFA</div></div>
+      <div class="carte-rapport"><div class="carte-label">Dette clients</div><div class="carte-valeur" id="cptDetteClients">0 FCFA</div></div>
+      <div class="carte-rapport"><div class="carte-label">Dette fournisseurs</div><div class="carte-valeur" id="cptDetteFournisseurs">0 FCFA</div></div>
+    </div>
+
+    <h3 class="mt">Journal de caisse (période sélectionnée)</h3>
+    <table class="table">
+      <thead><tr><th>Date</th><th>Type</th><th>Libellé</th><th>Sens</th><th>Montant</th></tr></thead>
+      <tbody id="tableJournal"></tbody>
+    </table>
+  </section>
+
+  <!-- ===== RAPPORTS ===== -->
+  <section id="rapports" class="panel">
+    <h2>Rapports</h2>
+    <div class="cartes-rapport">
+      <div class="carte-rapport">
+        <div class="carte-label">Recette du jour</div>
+        <div class="carte-valeur" id="rapRecette">0 FCFA</div>
+      </div>
+      <div class="carte-rapport">
+        <div class="carte-label">Bénéfice du jour</div>
+        <div class="carte-valeur" id="rapBenefice">0 FCFA</div>
+      </div>
+      <div class="carte-rapport">
+        <div class="carte-label">Factures émises</div>
+        <div class="carte-valeur" id="rapNbFactures">0</div>
+      </div>
+    </div>
+
+    <h3 class="mt">Produits les plus vendus</h3>
+    <table class="table">
+      <thead><tr><th>Produit</th><th>Qté vendue</th><th>Chiffre d'affaires</th></tr></thead>
+      <tbody id="tableTop"></tbody>
+    </table>
+
+    <h3 class="mt">Stock faible</h3>
+    <table class="table">
+      <thead><tr><th>Produit</th><th>Stock restant</th><th>Seuil</th></tr></thead>
+      <tbody id="tableStockFaible"></tbody>
+    </table>
+  </section>
+
+  <!-- ===== PARAMETRES BOUTIQUE (admin) ===== -->
+  <section id="parametres" class="panel">
+    <h2>Paramètres de la boutique</h2>
+    <form id="formParametres" class="carte-form">
+      <div class="champ"><label>Nom de la boutique</label><input id="paramNom" type="text" required /></div>
+      <div class="champ"><label>Adresse</label><input id="paramAdresse" type="text" /></div>
+      <div class="champ-row">
+        <div class="champ"><label>Téléphone</label><input id="paramTelephone" type="text" /></div>
+        <div class="champ"><label>WhatsApp</label><input id="paramWhatsapp" type="text" /></div>
+      </div>
+      <div class="champ-row">
+        <div class="champ"><label>Email</label><input id="paramEmail" type="email" /></div>
+        <div class="champ"><label>Numéro fiscal</label><input id="paramNumeroFiscal" type="text" /></div>
+      </div>
+      <div class="champ"><label>Logo (URL de l'image)</label><input id="paramLogo" type="text" placeholder="https://…" /></div>
+      <div class="champ-row">
+        <div class="champ"><label>Seuil fidélité (FCFA cumulés)</label><input id="paramSeuilFidelite" type="number" min="0" /></div>
+        <div class="champ"><label>Récompense fidélité</label><input id="paramRecompenseFidelite" type="text" placeholder="Ex: 5% de réduction" /></div>
+      </div>
+      <button type="submit" class="btn-primary">Enregistrer les paramètres</button>
+      <p id="parametresMessage" class="message"></p>
+    </form>
+
+    <h3 class="mt">Sauvegardes</h3>
+    <p class="muted">Une sauvegarde automatique est créée chaque jour (les 14 dernières sont conservées). Tu peux aussi en créer une manuellement.</p>
+    <button class="btn-secondary" id="btnCreerSauvegarde">Créer une sauvegarde maintenant</button>
+    <table class="table">
+      <thead><tr><th>Fichier</th><th>Date</th><th>Taille</th><th></th></tr></thead>
+      <tbody id="tableSauvegardes"></tbody>
+    </table>
+  </section>
+
+  <!-- ===== UTILISATEURS (admin) ===== -->
+  <section id="utilisateurs" class="panel">
+    <h2>Utilisateurs</h2>
+    <table class="table">
+      <thead><tr><th>Nom</th><th>Identifiant</th><th>Rôle</th><th>Statut</th><th></th></tr></thead>
+      <tbody id="tableUtilisateurs"></tbody>
+    </table>
+
+    <h3 class="mt">Nouvel utilisateur</h3>
+    <form id="formNouvelUtilisateur" class="carte-form">
+      <div class="champ"><label>Nom complet</label><input id="nuNom" type="text" required /></div>
+      <div class="champ-row">
+        <div class="champ"><label>Identifiant</label><input id="nuIdentifiant" type="text" required /></div>
+        <div class="champ"><label>Mot de passe</label><input id="nuMotDePasse" type="password" required minlength="4" /></div>
+      </div>
+      <div class="champ">
+        <label>Rôle</label>
+        <select id="nuRole">
+          <option value="caissier">Caissier</option>
+          <option value="gestionnaire_stock">Gestionnaire de stock</option>
+          <option value="admin">Administrateur</option>
+        </select>
+      </div>
+      <div class="champ-row">
+        <div class="champ"><label>Question secrète (récupération mdp)</label><input id="nuQuestionSecrete" type="text" placeholder="Optionnel" /></div>
+        <div class="champ"><label>Réponse</label><input id="nuReponseSecrete" type="text" placeholder="Optionnel" /></div>
+      </div>
+      <button type="submit" class="btn-primary">Créer l'utilisateur</button>
+      <p id="nouvelUtilisateurMessage" class="message"></p>
+    </form>
+  </section>
+
+</main>
+
+<!-- ===== ECRAN DE CONNEXION ===== -->
+<div id="ecranLogin" class="modale" style="display:none">
+  <div class="carte-login">
+    <div class="brand-mark" style="text-align:center;font-size:2rem;">✦</div>
+    <h2 style="text-align:center;">Ma Librairie</h2>
+    <form id="formLogin">
+      <div class="champ"><label>Identifiant</label><input id="loginIdentifiant" type="text" required autocomplete="username" /></div>
+      <div class="champ"><label>Mot de passe</label><input id="loginMotDePasse" type="password" required autocomplete="current-password" /></div>
+      <button type="submit" class="btn-primary">Se connecter</button>
+      <p id="loginMessage" class="message erreur"></p>
+    </form>
+    <p style="text-align:center;"><a href="#" id="lienMdpOublie" class="btn-lien">Mot de passe oublié ?</a></p>
+  </div>
+</div>
+
+<!-- ===== MODALE CHANGER MOT DE PASSE ===== -->
+<div id="modaleChangerMdp" class="modale" style="display:none">
+  <div class="carte-login">
+    <h2>Changer mon mot de passe</h2>
+    <form id="formChangerMdp">
+      <div class="champ"><label>Mot de passe actuel</label><input id="mdpActuel" type="password" required /></div>
+      <div class="champ"><label>Nouveau mot de passe</label><input id="mdpNouveau" type="password" required minlength="4" /></div>
+      <button type="submit" class="btn-primary">Valider</button>
+      <p id="changerMdpMessage" class="message"></p>
+    </form>
+    <button id="btnFermerChangerMdp" class="btn-lien">Fermer</button>
+  </div>
+</div>
+
+<!-- ===== MODALE MOT DE PASSE OUBLIE ===== -->
+<div id="modaleMdpOublie" class="modale" style="display:none">
+  <div class="carte-login">
+    <h2>Mot de passe oublié</h2>
+    <div class="champ"><label>Identifiant</label><input id="mdpOublieIdentifiant" type="text" /></div>
+    <button id="btnDemanderQuestion" class="btn-secondary">Afficher ma question secrète</button>
+
+    <div id="etapeQuestion" style="display:none;margin-top:.8rem;">
+      <p id="questionAffichee" class="muted"></p>
+      <div class="champ"><label>Votre réponse</label><input id="reponseSecrete" type="text" /></div>
+      <div class="champ"><label>Nouveau mot de passe</label><input id="mdpOublieNouveau" type="password" minlength="4" /></div>
+      <button id="btnReinitialiserMdp" class="btn-primary">Réinitialiser</button>
+    </div>
+    <p id="mdpOublieMessage" class="message"></p>
+    <button id="btnFermerMdpOublie" class="btn-lien">Fermer</button>
+  </div>
+</div>
+
+<!-- ===== MODALE FACTURE (recu) ===== -->
+<div id="modaleFacture" class="modale" style="display:none">
+  <div class="recu">
+    <div class="recu-tampon" id="recuTampon">PAYÉ</div>
+    <div class="recu-entete">
+      <img id="recuLogo" src="" alt="" style="display:none;max-height:50px;margin:0 auto .4rem;" />
+      <div class="recu-titre" id="recuNomBoutique">Ma Librairie</div>
+      <div class="recu-sous" id="recuInfosBoutique"></div>
+      <div class="recu-sous">Reçu de vente</div>
+    </div>
+    <div class="recu-meta">
+      <div><span>N° facture</span><strong id="recuNumero"></strong></div>
+      <div><span>Date</span><strong id="recuDate"></strong></div>
+      <div><span>Client</span><strong id="recuClient"></strong></div>
+      <div><span>Caissier</span><strong id="recuCaissier"></strong></div>
+    </div>
+    <table class="recu-table">
+      <thead><tr><th>Produit</th><th>Qté</th><th>P.U.</th><th>Total</th></tr></thead>
+      <tbody id="recuLignes"></tbody>
+    </table>
+    <div class="recu-totaux">
+      <div><span>Sous-total</span><span id="recuSousTotal"></span></div>
+      <div><span>Remise</span><span id="recuRemise"></span></div>
+      <div class="recu-total-final"><span>Total</span><span id="recuTotal"></span></div>
+      <div><span>Payé</span><span id="recuPaye"></span></div>
+      <div><span>Mode</span><span id="recuMode"></span></div>
+    </div>
+    <div class="recu-pied">Merci de votre confiance</div>
+    <div id="recuQrCode" class="recu-qr"></div>
+    <button class="btn-primary" id="btnImprimerRecu">🖨️ Imprimer le reçu</button>
+    <button class="btn-primary" id="btnFermerRecu">Nouvelle vente</button>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
