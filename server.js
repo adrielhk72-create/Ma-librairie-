@@ -308,6 +308,11 @@ app.get('/api/export/factures.csv', requireRole('admin', 'caissier'), (req, res)
 // Import de produits depuis un fichier Excel (memes en-tetes que l'export .xlsx)
 app.post('/api/produits/import', requireRole('admin', 'gestionnaire_stock'), upload.single('fichier'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Aucun fichier recu' });
+
+  // Stock de destination : "magasin" (colonne stock) ou "depot" (colonne stock_depot)
+  const cible = req.body.cible === 'depot' ? 'depot' : 'magasin';
+  const colonneStock = cible === 'depot' ? 'stock_depot' : 'stock';
+
   let lignes;
   try {
     const classeur = XLSX.read(req.file.buffer, { type: 'buffer' });
@@ -319,11 +324,19 @@ app.post('/api/produits/import', requireRole('admin', 'gestionnaire_stock'), upl
 
   const labelVersChamp = Object.fromEntries(COLONNES_PRODUITS.map(c => [c.label, c.champ]));
   const insert = db.prepare(`
-    INSERT INTO produits (nom, prix_achat, prix_vente, stock, seuil_alerte, code_barre, type_produit,
+    INSERT INTO produits (nom, prix_achat, prix_vente, ${colonneStock}, seuil_alerte, code_barre, type_produit,
       isbn, auteur, editeur, classe, matiere, annee_scolaire, niveau, marque, pagination, format, couleur)
     VALUES (@nom, @prix_achat, @prix_vente, @stock, @seuil_alerte, @code_barre, @type_produit,
       @isbn, @auteur, @editeur, @classe, @matiere, @annee_scolaire, @niveau, @marque, @pagination, @format, @couleur)
   `);
+  // Si un produit existe deja (meme nom et meme code-barres), on ajoute la quantite au stock cible
+  // plutot que de creer un doublon.
+  const trouverExistant = db.prepare(`
+    SELECT id FROM produits WHERE actif = 1 AND nom = @nom
+      AND (code_barre = @code_barre OR (code_barre IS NULL AND @code_barre IS NULL))
+    LIMIT 1
+  `);
+  const ajouterStockExistant = db.prepare(`UPDATE produits SET ${colonneStock} = ${colonneStock} + ? WHERE id = ?`);
 
   let importes = 0;
   const erreurs = [];
@@ -338,20 +351,27 @@ app.post('/api/produits/import', requireRole('admin', 'gestionnaire_stock'), upl
         erreurs.push(`Ligne ${index + 2} ignoree (nom ou prix de vente manquant)`);
         return;
       }
-      insert.run({
-        nom: p.nom, prix_achat: Number(p.prix_achat) || 0, prix_vente: Number(p.prix_vente) || 0,
-        stock: Number(p.stock) || 0, seuil_alerte: Number(p.seuil_alerte) || 5,
-        code_barre: p.code_barre || null, type_produit: p.type_produit || 'general',
-        isbn: p.isbn || null, auteur: p.auteur || null, editeur: p.editeur || null,
-        classe: p.classe || null, matiere: p.matiere || null, annee_scolaire: p.annee_scolaire || null,
-        niveau: p.niveau || null, marque: p.marque || null, pagination: p.pagination || null,
-        format: p.format || null, couleur: p.couleur || null,
-      });
+      const quantite = Number(p.stock) || 0;
+      const codeBarre = p.code_barre || null;
+      const existant = trouverExistant.get({ nom: p.nom, code_barre: codeBarre });
+      if (existant) {
+        ajouterStockExistant.run(quantite, existant.id);
+      } else {
+        insert.run({
+          nom: p.nom, prix_achat: Number(p.prix_achat) || 0, prix_vente: Number(p.prix_vente) || 0,
+          stock: quantite, seuil_alerte: Number(p.seuil_alerte) || 5,
+          code_barre: codeBarre, type_produit: p.type_produit || 'general',
+          isbn: p.isbn || null, auteur: p.auteur || null, editeur: p.editeur || null,
+          classe: p.classe || null, matiere: p.matiere || null, annee_scolaire: p.annee_scolaire || null,
+          niveau: p.niveau || null, marque: p.marque || null, pagination: p.pagination || null,
+          format: p.format || null, couleur: p.couleur || null,
+        });
+      }
       importes++;
     });
   });
   tx();
-  journaliser(req, 'import_produits', { importes, erreurs: erreurs.length });
+  journaliser(req, 'import_produits', { importes, erreurs: erreurs.length, cible });
   res.json({ importes, erreurs });
 });
 
@@ -781,7 +801,10 @@ app.get('/api/factures/:id', (req, res) => {
     FROM facture_lignes fl JOIN produits p ON p.id = fl.produit_id
     WHERE fl.facture_id = ?
   `).all(req.params.id);
-  res.json({ ...facture, lignes });
+  const paiements = db.prepare(`
+    SELECT * FROM paiements WHERE facture_id = ? ORDER BY date ASC
+  `).all(req.params.id);
+  res.json({ ...facture, lignes, paiements });
 });
 
 // Ajout d'un paiement complementaire sur une facture partielle/impayee
